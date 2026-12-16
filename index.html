@@ -2,57 +2,82 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    
-    <!-- iPhone notched screen and full-screen optimization -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    
-    <!-- Makes the webpage look exactly like an App on iPhone -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="SEC Hub">
-    
+    <meta name="theme-color" content="#0b1626">
     <title>SEC Global Internal Hub</title>
-    
-    <!-- SEC 专属桌面图标 -->
     <link rel="apple-touch-icon" href="icon.png">
     <link rel="apple-touch-icon-precomposed" href="icon.png">
     <link rel="icon" type="image/png" href="icon.png">
-    
     <style>
-        /* 针对 iOS 进行了优化的全屏和刘海屏处理 */
         html, body {
-            margin: 0;
-            padding: 0;
-            height: 100%;
-            width: 100%;
-            overflow: hidden;
-            background-color: #ffffff; /* 确保背景是纯白 */
-            position: fixed; /* 锁定防止 iOS 滚动 */
+            margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden; position: fixed;
+            background: radial-gradient(ellipse at 50% 25%, #182d46 0%, #0b1626 45%, #030710 100%);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         }
-        
+        #loading {
+            position: absolute; inset: 0; z-index: 2; display: flex; transition: opacity .3s;
+            background: radial-gradient(ellipse at 50% 25%, #182d46 0%, #0b1626 45%, #030710 100%); flex-direction: column; align-items: center; justify-content: center;
+            gap: 14px; color: #cbd5e1; letter-spacing: 1px; text-align: center;
+        }
+        #loading b { color: #f8fafc; font-size: 18px; font-weight: 900; }
+        #loading span { font-size: 13px; color: #8e9cb0; }
+        #loading i { width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(255,255,255,.15); border-top-color: #f8fafc;
+            animation: spin .9s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #loading.gone { opacity: 0; pointer-events: none; }
         iframe {
-            border: none;
-            width: 100vw; /* 视口宽度 */
-            height: 100vh; /* 视口高度 */
-            height: -webkit-fill-available; /* 重要的 iOS 兼容性修补 */
-            
-            /* 在 notch 区域下方安全地显示内容 (可选，有些 notch 需要把内容顶上去) */
-            padding-bottom: env(safe-area-inset-bottom);
-            padding-top: env(safe-area-inset-top);
-            padding-left: env(safe-area-inset-left);
-            padding-right: env(safe-area-inset-right);
+            position: absolute; inset: 0; border: none; width: 100vw; height: 100vh; height: -webkit-fill-available;
+            background: transparent;
+            padding-bottom: env(safe-area-inset-bottom); padding-top: env(safe-area-inset-top);
+            padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
+            box-sizing: border-box;
         }
     </style>
 </head>
 <body>
-    <!-- 这里已经换成了你真实的 Google Script 长链接 -->
-    <!-- 我们不需要改这个 src，只改它的 allow 属性和 title 属性 -->
-    <iframe 
-        src="https://script.google.com/macros/s/AKfycbxbIQ9qjGfUy0277NGJ194199zYZm3IY7by32RtoiHsC2DkG_MvwaqexQzMoEFUZLIx/exec" 
-        allow="geolocation; camera; microphone" 
-        title="WorkHub" 
-        loading="lazy"
-        scrolling="no">
+    <div id="loading"><i></i><b>SEC GLOBAL INTERNAL HUB</b><span>Loading… this can take up to 20 seconds</span></div>
+
+    <!-- credentialless: the hub opens without the browser's Google sign-ins, so people who are
+         signed in to several Google accounts don't get "Sorry, unable to open the file". -->
+    <iframe
+        credentialless
+        src="https://script.google.com/macros/s/AKfycbxbIQ9qjGfUy0277NGJ194199zYZm3IY7by32RtoiHsC2DkG_MvwaqexQzMoEFUZLIx/exec"
+        allow="geolocation; camera; microphone"
+        title="SEC Global Internal Hub">
     </iframe>
+
+    <script>
+    // Keeps the hub sign-in on this page (the hub frame forgets it when it closes).
+    // Only the hub itself (Google's googleusercontent.com frame) may read or change it.
+    (function () {
+        var HUB = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+        var KEY = "sec_hub_token";
+        // In case the hub never says it is ready, show it anyway after 45 seconds
+        setTimeout(function () { document.getElementById("loading").className = "gone"; }, 45000);
+        function read() {
+            try { return localStorage.getItem(KEY) || sessionStorage.getItem(KEY); } catch (e) { return null; }
+        }
+        function clear() {
+            try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (e) {}
+        }
+        window.addEventListener("message", function (e) {
+            if (!HUB.test(e.origin) || !e.data || typeof e.data.hub !== "string") return;
+            var d = e.data;
+            if (d.hub === "ready") {
+                document.getElementById("loading").className = "gone";
+            } else if (d.hub === "get") {
+                e.source.postMessage({ hub: "token", token: read() }, e.origin);
+            } else if (d.hub === "set" && typeof d.token === "string" && d.token.length < 200) {
+                clear();
+                try { (d.remember === false ? sessionStorage : localStorage).setItem(KEY, d.token); } catch (err) {}
+            } else if (d.hub === "clear") {
+                clear();
+            }
+        });
+    })();
+    </script>
 </body>
 </html>
